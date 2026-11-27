@@ -399,5 +399,57 @@ class ezcConsoleOutputTest extends ezcTestCase
         }
         $this->fail( "Exception not thrown on restore position without stored position." );
     }
+
+    public static function providerControlCharacters()
+    {
+        return array(
+            array( "a\e[31mb", "ab" ),
+            array( "x\e]0;evil\x07 y\0z", "x yz" ),
+            array( "one\ttwo\nthree\r", "one\ttwo\nthree\r" ),
+            array( "q\e[?25lr", "qr" ),
+            array( "c\xC2\x9Bd", "cd" ),
+        );
+    }
+
+    /**
+     * @dataProvider providerControlCharacters
+     */
+    public function testOutputTextStripsControlCharacters( $dirty, $clean )
+    {
+        $inout = $this->testFormats['color_only_1'];
+        ob_start();
+        $this->consoleOutput->outputText( $dirty, 'color_only_1' );
+        $realRes = ob_get_clean();
+        $fakeRes = ezcBaseFeatures::os() !== "Windows" ? sprintf( $inout['out'], $clean ) : $clean;
+        $this->assertEquals( $fakeRes, $realRes );
+        $this->assertSame( 0, preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', str_replace( "\e", '', $this->textBetweenFormats( $realRes ) ) ) );
+    }
+
+    /**
+     * @dataProvider providerControlCharacters
+     */
+    public function testFormatTextStripsControlCharacters( $dirty, $clean )
+    {
+        $inout = $this->testFormats['color_only_1'];
+        $fakeRes = ezcBaseFeatures::os() !== "Windows" ? sprintf( $inout['out'], $clean ) : $clean;
+        $this->assertEquals( $fakeRes, $this->consoleOutput->formatText( $dirty, 'color_only_1' ) );
+    }
+
+    /**
+     * @dataProvider providerControlCharacters
+     */
+    public function testOutputTextWithoutFormatsStripsControlCharacters( $dirty, $clean )
+    {
+        $this->consoleOutput->options->useFormats = false;
+        ob_start();
+        $this->consoleOutput->outputText( $dirty, 'color_only_1' );
+        $realRes = ob_get_clean();
+        $this->assertEquals( $clean, $realRes );
+    }
+
+    private function textBetweenFormats( $out )
+    {
+        return preg_replace( '/\x1B\[[0-9;]*m/', '', $out );
+    }
 }
 ?>

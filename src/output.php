@@ -371,6 +371,7 @@ class ezcConsoleOutput
     {
         if ( $this->properties['options']->verbosityLevel >= $verbosityLevel )
         {
+            $text = self::stripControlCharacters( $text );
             if ( is_int( $this->properties['options']->autobreak ) && $this->properties['options']->autobreak > 0 )
             {
                 $textLines = preg_split( "(\r\n|\n|\r)", $text );
@@ -444,6 +445,7 @@ class ezcConsoleOutput
      */
     public function formatText( $text, $format = 'default' )
     {
+        $text = self::stripControlCharacters( $text );
         switch ( ezcBaseFeatures::os() )
         {
             case "Windows":
@@ -451,6 +453,25 @@ class ezcConsoleOutput
             default:
                 return $this->buildSequence( $format ) . $text . $this->buildSequence( 'default' );
         }
+    }
+
+    /**
+     * Removes terminal control characters from $text.
+     *
+     * Strips CSI and OSC escape sequences, C0 control characters (except
+     * tab, line feed and carriage return), DEL and the UTF-8 encoded C1
+     * range, so that printed text cannot inject terminal commands.
+     *
+     * @param string $text
+     * @return string
+     */
+    protected static function stripControlCharacters( $text )
+    {
+        $text = (string) $text;
+        $text = preg_replace( '/\x1B\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]/s', '', $text );
+        $text = preg_replace( '/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\\\)/s', '', $text );
+        $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\xC2[\x80-\x9F]/s', '', $text );
+        return $text;
     }
 
     /**
