@@ -507,7 +507,7 @@ class ezcConsoleOutput
         }
         while ( $text !== $before );
         // A trailing lone C2 byte could join the next printed value into a C1 character.
-        return preg_replace( '/\xC2\z/', '', $text );
+        return preg_replace( '/\xC2+\z/', '', $text );
     }
 
     /**

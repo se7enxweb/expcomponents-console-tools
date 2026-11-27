@@ -411,6 +411,7 @@ class ezcConsoleOutputTest extends ezcTestCase
             array( "p\xC2\x07\x80q", "pq" ),
             array( "lone\e", "lone" ),
             array( "end\xC2", "end" ),
+            array( "end\xC2\xC2", "end" ),
         );
     }
 
