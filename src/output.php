@@ -369,9 +369,31 @@ class ezcConsoleOutput
      */
     public function outputText( $text, $format = 'default', $verbosityLevel = 1 )
     {
+        $this->writeText( self::stripControlCharacters( $text ), $format, $verbosityLevel );
+    }
+
+    /**
+     * Prints $text without removing control sequences.
+     *
+     * For preformatted, trusted input only (e.g. a caller-owned format
+     * string with colour codes). Untrusted parts must be stripped by the
+     * caller beforehand.
+     *
+     * @internal Not part of the public API.
+     * @param string $text
+     * @param string $format
+     * @param int $verbosityLevel
+     * @return void
+     */
+    public function outputPreformattedLine( $text, $format = 'default', $verbosityLevel = 1 )
+    {
+        $this->writeText( $text . PHP_EOL, $format, $verbosityLevel, false );
+    }
+
+    private function writeText( $text, $format, $verbosityLevel, $strip = true )
+    {
         if ( $this->properties['options']->verbosityLevel >= $verbosityLevel )
         {
-            $text = self::stripControlCharacters( $text );
             if ( is_int( $this->properties['options']->autobreak ) && $this->properties['options']->autobreak > 0 )
             {
                 $textLines = preg_split( "(\r\n|\n|\r)", $text );
@@ -395,7 +417,7 @@ class ezcConsoleOutput
             // of the format, it will also be ignored, if you switch formats off!
             if ( $this->properties['options']->useFormats === true )
             {
-                if ( fwrite( $this->targets[$this->formats->$format->target], $this->formatText( $text, $format ) ) === false )
+                if ( fwrite( $this->targets[$this->formats->$format->target], $strip ? $this->formatText( $text, $format ) : $this->wrapFormat( $text, $format ) ) === false )
                 {
                     throw new ezcConsoleInvalidOutputTargetException( $this->formats->$format->target );
                 }
@@ -445,7 +467,11 @@ class ezcConsoleOutput
      */
     public function formatText( $text, $format = 'default' )
     {
-        $text = self::stripControlCharacters( $text );
+        return $this->wrapFormat( self::stripControlCharacters( $text ), $format );
+    }
+
+    private function wrapFormat( $text, $format )
+    {
         switch ( ezcBaseFeatures::os() )
         {
             case "Windows":
@@ -462,10 +488,11 @@ class ezcConsoleOutput
      * tab, line feed and carriage return), DEL and the UTF-8 encoded C1
      * range, so that printed text cannot inject terminal commands.
      *
+     * @internal Shared with the progress monitor.
      * @param string $text
      * @return string
      */
-    protected static function stripControlCharacters( $text )
+    public static function stripControlCharacters( $text )
     {
         $text = (string) $text;
         $text = preg_replace( '/\x1B\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]/s', '', $text );

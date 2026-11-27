@@ -138,6 +138,18 @@ class ezcConsoleProgressMonitorTest extends ezcTestCase
         );
     }
 
+    public function testFormatStringColoursKeptDataStripped()
+    {
+        $out = new ezcConsoleOutput();
+        $fmt = "\e[31m%2\$s\e[0m %3\$s";
+        $status = new ezcConsoleProgressMonitor( $out, 1, array( 'formatString' => $fmt ) );
+        ob_start();
+        $status->addEntry( 'tag', "da\e[31mta\x07" );
+        $res = ob_get_clean();
+        $this->assertStringContainsString( "\e[31mtag\e[0m data", $res );
+        $this->assertStringNotContainsString( "da\e[31mta", $res );
+    }
+
     public function testGetAccessSuccess()
     {
         $out = new ezcConsoleOutput();

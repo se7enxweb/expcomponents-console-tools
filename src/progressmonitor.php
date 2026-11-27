@@ -218,14 +218,25 @@ class ezcConsoleProgressMonitor
         $this->counter++;
         $percentage = $this->counter / $this->max * 100;
 
-        $this->outputHandler->outputLine(
+        // The format string is caller-owned (may hold colour codes); only
+        // the substituted values are stripped of control sequences.
+        $this->outputHandler->outputPreformattedLine(
             sprintf(
                 $this->options['formatString'],
                 $percentage,
-                $tag,
-                $data
+                self::clean( $tag ),
+                self::clean( $data )
             )
         );
+    }
+
+    /**
+     * Strips control sequences; a trailing lone C2 byte is dropped so that
+     * adjacent values cannot join into a C1 character.
+     */
+    private static function clean( $value )
+    {
+        return preg_replace( '/\xC2$/', '', ezcConsoleOutput::stripControlCharacters( $value ) );
     }
 }
 ?>
