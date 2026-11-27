@@ -486,7 +486,9 @@ class ezcConsoleOutput
      *
      * Strips CSI and OSC escape sequences, C0 control characters (except
      * tab, line feed and carriage return), DEL and the UTF-8 encoded C1
-     * range, so that printed text cannot inject terminal commands.
+     * range (0xC2 0x80-0x9F; bare 8-bit C1 bytes are not valid UTF-8), so that
+     * printed text cannot inject terminal commands. Removal repeats until the
+     * text is stable, so removed bytes cannot join into a new sequence.
      *
      * @internal Shared with the progress monitor.
      * @param string $text
@@ -495,10 +497,17 @@ class ezcConsoleOutput
     public static function stripControlCharacters( $text )
     {
         $text = (string) $text;
-        $text = preg_replace( '/\x1B\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]/s', '', $text );
-        $text = preg_replace( '/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\\\)/s', '', $text );
-        $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]|\xC2[\x80-\x9F]/s', '', $text );
-        return $text;
+        do
+        {
+            $before = $text;
+            $text = preg_replace( '/\x1B\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]/s', '', $text );
+            $text = preg_replace( '/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\\\)/s', '', $text );
+            $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text );
+            $text = preg_replace( '/\xC2[\x80-\x9F]/', '', $text );
+        }
+        while ( $text !== $before );
+        // A trailing lone C2 byte could join the next printed value into a C1 character.
+        return preg_replace( '/\xC2\z/', '', $text );
     }
 
     /**

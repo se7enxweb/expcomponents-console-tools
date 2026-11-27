@@ -408,6 +408,9 @@ class ezcConsoleOutputTest extends ezcTestCase
             array( "one\ttwo\nthree\r", "one\ttwo\nthree\r" ),
             array( "q\e[?25lr", "qr" ),
             array( "c\xC2\x9Bd", "cd" ),
+            array( "p\xC2\x07\x80q", "pq" ),
+            array( "lone\e", "lone" ),
+            array( "end\xC2", "end" ),
         );
     }
 

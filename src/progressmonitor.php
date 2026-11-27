@@ -231,12 +231,11 @@ class ezcConsoleProgressMonitor
     }
 
     /**
-     * Strips control sequences; a trailing lone C2 byte is dropped so that
-     * adjacent values cannot join into a C1 character.
+     * Strips control sequences (including a trailing lone C2 byte).
      */
     private static function clean( $value )
     {
-        return preg_replace( '/\xC2$/', '', ezcConsoleOutput::stripControlCharacters( $value ) );
+        return ezcConsoleOutput::stripControlCharacters( $value );
     }
 }
 ?>
