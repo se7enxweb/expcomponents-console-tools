@@ -151,6 +151,20 @@ verbosityLevel
 In our example, the call on line 23 would not print out text with the
 "verbosityLevel" option set to 3, but the call on line 25 would.
 
+formatsRequireTerminal
+  Off by default. When set to true, the escape codes of a format are only
+  written if the format's target is a terminal; for a pipe or a file the
+  plain text is written. Use it for scripts that run from cron, whose output
+  is mailed or logged and would otherwise contain raw codes like "\e[31m"::
+
+    $output->options->formatsRequireTerminal = true;
+
+Control characters in the text itself are removed by outputText(),
+outputLine() and formatText(): escape sequences (colour, cursor, title),
+the bell and other control characters never reach the terminal. Tab, line
+feed and carriage return are kept. Format codes added by the format
+settings are not affected.
+
 The last example shows how to change the target of a format, which allows you
 to print text e.g. to STDERR.
 

@@ -384,7 +384,8 @@ class ezcConsoleOutput
      *
      * For preformatted, trusted input only (e.g. a caller-owned format
      * string with colour codes). Untrusted parts must be stripped by the
-     * caller beforehand.
+     * caller beforehand. Format codes are still dropped when the option
+     * formatsRequireTerminal is set and the target is not a terminal.
      *
      * @internal Not part of the public API.
      * @param string $text
@@ -514,6 +515,13 @@ class ezcConsoleOutput
         return $this->terminalCache[$target];
     }
 
+    /**
+     * Returns whether the codes of $format must be left out: the option
+     * formatsRequireTerminal is set and the format's target is not a terminal.
+     *
+     * @param string $format
+     * @return bool
+     */
     private function formatsSuppressed( $format )
     {
         return $this->properties['options']->formatsRequireTerminal === true

@@ -26,6 +26,19 @@
  */
 
 /**
+ * ezcConsoleOutput with a controllable terminal check.
+ */
+class ezcConsoleOutputTerminalStub extends ezcConsoleOutput
+{
+    public $terminal = false;
+
+    public function isTerminal( $target )
+    {
+        return $this->terminal;
+    }
+}
+
+/**
  * Test suite for ezcConsoleOutput class.
  *
  * @package ConsoleTools
@@ -267,6 +280,23 @@ class ezcConsoleOutputTest extends ezcTestCase
         {
             $this->assertSame( "text", $result );
         }
+    }
+
+    public function testFormatsRequireTerminalKeepsCodesOnTerminalTarget()
+    {
+        if ( ezcBaseFeatures::os() === "Windows" )
+        {
+            $this->markTestSkipped( "Format codes are not written on Windows." );
+        }
+        $output = new ezcConsoleOutputTerminalStub();
+        $output->terminal = true;
+        $output->options->formatsRequireTerminal = true;
+        $output->formats->targetStdout->target = ezcConsoleOutput::TARGET_STDOUT;
+        $output->formats->targetStdout->color = "blue";
+        $this->assertStringContainsString( "\033[", $output->formatText( "text", "targetStdout" ) );
+
+        $output->terminal = false;
+        $this->assertSame( "text", $output->formatText( "text", "targetStdout" ) );
     }
 
     public function testSetOptionsSuccess()
