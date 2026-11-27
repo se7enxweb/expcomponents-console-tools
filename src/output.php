@@ -205,6 +205,13 @@ class ezcConsoleOutput
     private $targets = array();
 
     /**
+     * Cache of terminal checks, per target.
+     *
+     * @var array(string=>bool)
+     */
+    private $terminalCache = array();
+
+    /**
      * Create a new console output handler.
      *
      * @see ezcConsoleOutput::$options
@@ -417,7 +424,7 @@ class ezcConsoleOutput
             // of the format, it will also be ignored, if you switch formats off!
             if ( $this->properties['options']->useFormats === true )
             {
-                if ( fwrite( $this->targets[$this->formats->$format->target], $strip ? $this->formatText( $text, $format ) : $this->wrapFormat( $text, $format ) ) === false )
+                if ( fwrite( $this->targets[$this->formats->$format->target], $strip ? $this->formatText( $text, $format ) : ( $this->formatsSuppressed( $format ) ? $text : $this->wrapFormat( $text, $format ) ) ) === false )
                 {
                     throw new ezcConsoleInvalidOutputTargetException( $this->formats->$format->target );
                 }
@@ -467,7 +474,50 @@ class ezcConsoleOutput
      */
     public function formatText( $text, $format = 'default' )
     {
+        if ( $this->formatsSuppressed( $format ) )
+        {
+            return self::stripControlCharacters( $text );
+        }
         return $this->wrapFormat( self::stripControlCharacters( $text ), $format );
+    }
+
+    /**
+     * Returns whether $target is a terminal.
+     *
+     * php://stdout and php://stderr are checked on STDOUT/STDERR,
+     * php://output only counts in the CLI SAPI (as STDOUT); any other
+     * target (e.g. a file) is not a terminal. The result is cached.
+     *
+     * @param string $target
+     * @return bool
+     */
+    public function isTerminal( $target )
+    {
+        if ( !isset( $this->terminalCache[$target] ) )
+        {
+            switch ( $target )
+            {
+                case self::TARGET_STDOUT:
+                    $result = defined( 'STDOUT' ) && stream_isatty( STDOUT );
+                    break;
+                case self::TARGET_STDERR:
+                    $result = defined( 'STDERR' ) && stream_isatty( STDERR );
+                    break;
+                case self::TARGET_OUTPUT:
+                    $result = PHP_SAPI === 'cli' && defined( 'STDOUT' ) && stream_isatty( STDOUT );
+                    break;
+                default:
+                    $result = false;
+            }
+            $this->terminalCache[$target] = $result;
+        }
+        return $this->terminalCache[$target];
+    }
+
+    private function formatsSuppressed( $format )
+    {
+        return $this->properties['options']->formatsRequireTerminal === true
+            && !$this->isTerminal( $this->formats->$format->target );
     }
 
     private function wrapFormat( $text, $format )

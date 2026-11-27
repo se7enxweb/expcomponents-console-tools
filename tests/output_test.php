@@ -223,6 +223,52 @@ class ezcConsoleOutputTest extends ezcTestCase
         $this->removeTempDir();
     }
 
+    public function testFormatsRequireTerminalOffWritesCodesToFile()
+    {
+        $outFile = $this->createTempDir( __FUNCTION__ ) . "/outfile";
+        touch( $outFile );
+
+        $this->consoleOutput->formats->targetFile->target = $outFile;
+        $this->consoleOutput->formats->targetFile->color = "blue";
+        $this->consoleOutput->outputText( "plain", "targetFile" );
+        unset( $this->consoleOutput );
+
+        $this->assertStringContainsString( "\033[", file_get_contents( $outFile ) );
+        $this->removeTempDir();
+    }
+
+    public function testFormatsRequireTerminalOnWritesPlainTextToFile()
+    {
+        $outFile = $this->createTempDir( __FUNCTION__ ) . "/outfile";
+        touch( $outFile );
+
+        $this->consoleOutput->options->formatsRequireTerminal = true;
+        $this->consoleOutput->formats->targetFile->target = $outFile;
+        $this->consoleOutput->formats->targetFile->color = "blue";
+        $this->consoleOutput->outputText( "plain \033[31mtext", "targetFile" );
+        unset( $this->consoleOutput );
+
+        $this->assertSame( "plain text", file_get_contents( $outFile ) );
+        $this->removeTempDir();
+    }
+
+    public function testFormatsRequireTerminalOnStdoutFollowsTheStream()
+    {
+        $this->consoleOutput->options->formatsRequireTerminal = true;
+        $this->consoleOutput->formats->targetStdout->target = ezcConsoleOutput::TARGET_STDOUT;
+        $this->consoleOutput->formats->targetStdout->color = "blue";
+        $result = $this->consoleOutput->formatText( "text", "targetStdout" );
+
+        if ( stream_isatty( STDOUT ) )
+        {
+            $this->assertStringContainsString( "\033[", $result );
+        }
+        else
+        {
+            $this->assertSame( "text", $result );
+        }
+    }
+
     public function testSetOptionsSuccess()
     {
         $optObj = new ezcConsoleOutputOptions();

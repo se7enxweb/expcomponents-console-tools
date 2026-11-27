@@ -38,6 +38,10 @@
  *           (default), lines will not be wrapped automatically.
  * @property bool $useFormats
  *           Whether to use formatting or not.
+ * @property bool $formatsRequireTerminal
+ *           If true, format codes are only written when the target of the
+ *           format is a terminal; otherwise plain text is written to the
+ *           same target. Defaults to false (codes are always written).
  * 
  * @package ConsoleTools
  * @version //autogen//
@@ -63,6 +67,7 @@ class ezcConsoleOutputOptions extends ezcBaseOptions
         $this->properties['verbosityLevel'] = 1;
         $this->properties['autobreak'] = 0;
         $this->properties['useFormats'] = true;
+        $this->properties['formatsRequireTerminal'] = false;
         $args = func_get_args();
         if ( func_num_args() === 1 && is_array( $args[0] ) )
         {
@@ -112,6 +117,7 @@ class ezcConsoleOutputOptions extends ezcBaseOptions
                 }
                 break;
             case 'useFormats':
+            case 'formatsRequireTerminal':
                 if ( !is_bool( $val ) )
                 {
                     throw new ezcBaseValueException( $propertyName, $val, 'bool' );
