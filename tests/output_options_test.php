@@ -176,6 +176,26 @@ class ezcConsoleOutputOptionsTest extends ezcTestCase
         );
     }
 
+    public function testFormatsRequireTerminalDefaultsToFalse()
+    {
+        $opt = new ezcConsoleOutputOptions();
+        $this->assertFalse( $opt->formatsRequireTerminal );
+    }
+
+    public function testFormatsRequireTerminalAcceptsBool()
+    {
+        $opt = new ezcConsoleOutputOptions();
+        $opt->formatsRequireTerminal = true;
+        $this->assertTrue( $opt->formatsRequireTerminal );
+        $this->assertTrue( isset( $opt->formatsRequireTerminal ) );
+    }
+
+    public function testFormatsRequireTerminalRefusesNonBool()
+    {
+        $opt = new ezcConsoleOutputOptions();
+        $this->assertSetPropertyFails( $opt, 'formatsRequireTerminal', array( 'yes', 1, 0, null, array() ) );
+    }
+
     public function testIsset()
     {
         $opt = new ezcConsoleOutputOptions();

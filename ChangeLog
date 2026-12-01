@@ -1,3 +1,13 @@
+1.7.7 - [unreleased]
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+- Fixed: ezcConsoleOutput removes terminal control characters (escape
+  sequences, bell, other C0/C1 controls, DEL) from the text it prints.
+  Behaviour change: text that carried its own colour or cursor codes is now
+  printed without them; use the format settings for colours instead.
+- Added: ezcConsoleOutputOptions::formatsRequireTerminal (default false)
+  keeps format codes out of output that goes to a pipe or a file.
+
 1.7.6 - Friday 6 November 2026
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

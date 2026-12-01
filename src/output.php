@@ -205,6 +205,13 @@ class ezcConsoleOutput
     private $targets = array();
 
     /**
+     * Cache of terminal checks, per target.
+     *
+     * @var array(string=>bool)
+     */
+    private $terminalCache = array();
+
+    /**
      * Create a new console output handler.
      *
      * @see ezcConsoleOutput::$options
@@ -369,6 +376,30 @@ class ezcConsoleOutput
      */
     public function outputText( $text, $format = 'default', $verbosityLevel = 1 )
     {
+        $this->writeText( self::stripControlCharacters( $text ), $format, $verbosityLevel );
+    }
+
+    /**
+     * Prints $text without removing control sequences.
+     *
+     * For preformatted, trusted input only (e.g. a caller-owned format
+     * string with colour codes). Untrusted parts must be stripped by the
+     * caller beforehand. Format codes are still dropped when the option
+     * formatsRequireTerminal is set and the target is not a terminal.
+     *
+     * @internal Not part of the public API.
+     * @param string $text
+     * @param string $format
+     * @param int $verbosityLevel
+     * @return void
+     */
+    public function outputPreformattedLine( $text, $format = 'default', $verbosityLevel = 1 )
+    {
+        $this->writeText( $text . PHP_EOL, $format, $verbosityLevel, false );
+    }
+
+    private function writeText( $text, $format, $verbosityLevel, $strip = true )
+    {
         if ( $this->properties['options']->verbosityLevel >= $verbosityLevel )
         {
             if ( is_int( $this->properties['options']->autobreak ) && $this->properties['options']->autobreak > 0 )
@@ -394,7 +425,7 @@ class ezcConsoleOutput
             // of the format, it will also be ignored, if you switch formats off!
             if ( $this->properties['options']->useFormats === true )
             {
-                if ( fwrite( $this->targets[$this->formats->$format->target], $this->formatText( $text, $format ) ) === false )
+                if ( fwrite( $this->targets[$this->formats->$format->target], $strip ? $this->formatText( $text, $format ) : ( $this->formatsSuppressed( $format ) ? $text : $this->wrapFormat( $text, $format ) ) ) === false )
                 {
                     throw new ezcConsoleInvalidOutputTargetException( $this->formats->$format->target );
                 }
@@ -444,6 +475,61 @@ class ezcConsoleOutput
      */
     public function formatText( $text, $format = 'default' )
     {
+        if ( $this->formatsSuppressed( $format ) )
+        {
+            return self::stripControlCharacters( $text );
+        }
+        return $this->wrapFormat( self::stripControlCharacters( $text ), $format );
+    }
+
+    /**
+     * Returns whether $target is a terminal.
+     *
+     * php://stdout and php://stderr are checked on STDOUT/STDERR,
+     * php://output only counts in the CLI SAPI (as STDOUT); any other
+     * target (e.g. a file) is not a terminal. The result is cached.
+     *
+     * @param string $target
+     * @return bool
+     */
+    public function isTerminal( $target )
+    {
+        if ( !isset( $this->terminalCache[$target] ) )
+        {
+            switch ( $target )
+            {
+                case self::TARGET_STDOUT:
+                    $result = defined( 'STDOUT' ) && stream_isatty( STDOUT );
+                    break;
+                case self::TARGET_STDERR:
+                    $result = defined( 'STDERR' ) && stream_isatty( STDERR );
+                    break;
+                case self::TARGET_OUTPUT:
+                    $result = PHP_SAPI === 'cli' && defined( 'STDOUT' ) && stream_isatty( STDOUT );
+                    break;
+                default:
+                    $result = false;
+            }
+            $this->terminalCache[$target] = $result;
+        }
+        return $this->terminalCache[$target];
+    }
+
+    /**
+     * Returns whether the codes of $format must be left out: the option
+     * formatsRequireTerminal is set and the format's target is not a terminal.
+     *
+     * @param string $format
+     * @return bool
+     */
+    private function formatsSuppressed( $format )
+    {
+        return $this->properties['options']->formatsRequireTerminal === true
+            && !$this->isTerminal( $this->formats->$format->target );
+    }
+
+    private function wrapFormat( $text, $format )
+    {
         switch ( ezcBaseFeatures::os() )
         {
             case "Windows":
@@ -451,6 +537,35 @@ class ezcConsoleOutput
             default:
                 return $this->buildSequence( $format ) . $text . $this->buildSequence( 'default' );
         }
+    }
+
+    /**
+     * Removes terminal control characters from $text.
+     *
+     * Strips CSI and OSC escape sequences, C0 control characters (except
+     * tab, line feed and carriage return), DEL and the UTF-8 encoded C1
+     * range (0xC2 0x80-0x9F; bare 8-bit C1 bytes are not valid UTF-8), so that
+     * printed text cannot inject terminal commands. Removal repeats until the
+     * text is stable, so removed bytes cannot join into a new sequence.
+     *
+     * @internal Shared with the progress monitor.
+     * @param string $text
+     * @return string
+     */
+    public static function stripControlCharacters( $text )
+    {
+        $text = (string) $text;
+        do
+        {
+            $before = $text;
+            $text = preg_replace( '/\x1B\[[\x30-\x3F]*[\x20-\x2F]*[\x40-\x7E]/s', '', $text );
+            $text = preg_replace( '/\x1B\][^\x07\x1B]*(?:\x07|\x1B\\\\)/s', '', $text );
+            $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $text );
+            $text = preg_replace( '/\xC2[\x80-\x9F]/', '', $text );
+        }
+        while ( $text !== $before );
+        // A trailing lone C2 byte could join the next printed value into a C1 character.
+        return preg_replace( '/\xC2+\z/', '', $text );
     }
 
     /**

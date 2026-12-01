@@ -26,6 +26,19 @@
  */
 
 /**
+ * ezcConsoleOutput with a controllable terminal check.
+ */
+class ezcConsoleOutputTerminalStub extends ezcConsoleOutput
+{
+    public $terminal = false;
+
+    public function isTerminal( $target )
+    {
+        return $this->terminal;
+    }
+}
+
+/**
  * Test suite for ezcConsoleOutput class.
  *
  * @package ConsoleTools
@@ -223,6 +236,69 @@ class ezcConsoleOutputTest extends ezcTestCase
         $this->removeTempDir();
     }
 
+    public function testFormatsRequireTerminalOffWritesCodesToFile()
+    {
+        $outFile = $this->createTempDir( __FUNCTION__ ) . "/outfile";
+        touch( $outFile );
+
+        $this->consoleOutput->formats->targetFile->target = $outFile;
+        $this->consoleOutput->formats->targetFile->color = "blue";
+        $this->consoleOutput->outputText( "plain", "targetFile" );
+        unset( $this->consoleOutput );
+
+        $this->assertStringContainsString( "\033[", file_get_contents( $outFile ) );
+        $this->removeTempDir();
+    }
+
+    public function testFormatsRequireTerminalOnWritesPlainTextToFile()
+    {
+        $outFile = $this->createTempDir( __FUNCTION__ ) . "/outfile";
+        touch( $outFile );
+
+        $this->consoleOutput->options->formatsRequireTerminal = true;
+        $this->consoleOutput->formats->targetFile->target = $outFile;
+        $this->consoleOutput->formats->targetFile->color = "blue";
+        $this->consoleOutput->outputText( "plain \033[31mtext", "targetFile" );
+        unset( $this->consoleOutput );
+
+        $this->assertSame( "plain text", file_get_contents( $outFile ) );
+        $this->removeTempDir();
+    }
+
+    public function testFormatsRequireTerminalOnStdoutFollowsTheStream()
+    {
+        $this->consoleOutput->options->formatsRequireTerminal = true;
+        $this->consoleOutput->formats->targetStdout->target = ezcConsoleOutput::TARGET_STDOUT;
+        $this->consoleOutput->formats->targetStdout->color = "blue";
+        $result = $this->consoleOutput->formatText( "text", "targetStdout" );
+
+        if ( stream_isatty( STDOUT ) )
+        {
+            $this->assertStringContainsString( "\033[", $result );
+        }
+        else
+        {
+            $this->assertSame( "text", $result );
+        }
+    }
+
+    public function testFormatsRequireTerminalKeepsCodesOnTerminalTarget()
+    {
+        if ( ezcBaseFeatures::os() === "Windows" )
+        {
+            $this->markTestSkipped( "Format codes are not written on Windows." );
+        }
+        $output = new ezcConsoleOutputTerminalStub();
+        $output->terminal = true;
+        $output->options->formatsRequireTerminal = true;
+        $output->formats->targetStdout->target = ezcConsoleOutput::TARGET_STDOUT;
+        $output->formats->targetStdout->color = "blue";
+        $this->assertStringContainsString( "\033[", $output->formatText( "text", "targetStdout" ) );
+
+        $output->terminal = false;
+        $this->assertSame( "text", $output->formatText( "text", "targetStdout" ) );
+    }
+
     public function testSetOptionsSuccess()
     {
         $optObj = new ezcConsoleOutputOptions();
@@ -398,6 +474,62 @@ class ezcConsoleOutputTest extends ezcTestCase
             return;
         }
         $this->fail( "Exception not thrown on restore position without stored position." );
+    }
+
+    public static function providerControlCharacters()
+    {
+        return array(
+            array( "a\e[31mb", "ab" ),
+            array( "x\e]0;evil\x07 y\0z", "x yz" ),
+            array( "one\ttwo\nthree\r", "one\ttwo\nthree\r" ),
+            array( "q\e[?25lr", "qr" ),
+            array( "c\xC2\x9Bd", "cd" ),
+            array( "p\xC2\x07\x80q", "pq" ),
+            array( "lone\e", "lone" ),
+            array( "end\xC2", "end" ),
+            array( "end\xC2\xC2", "end" ),
+        );
+    }
+
+    /**
+     * @dataProvider providerControlCharacters
+     */
+    public function testOutputTextStripsControlCharacters( $dirty, $clean )
+    {
+        $inout = $this->testFormats['color_only_1'];
+        ob_start();
+        $this->consoleOutput->outputText( $dirty, 'color_only_1' );
+        $realRes = ob_get_clean();
+        $fakeRes = ezcBaseFeatures::os() !== "Windows" ? sprintf( $inout['out'], $clean ) : $clean;
+        $this->assertEquals( $fakeRes, $realRes );
+        $this->assertSame( 0, preg_match( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', str_replace( "\e", '', $this->textBetweenFormats( $realRes ) ) ) );
+    }
+
+    /**
+     * @dataProvider providerControlCharacters
+     */
+    public function testFormatTextStripsControlCharacters( $dirty, $clean )
+    {
+        $inout = $this->testFormats['color_only_1'];
+        $fakeRes = ezcBaseFeatures::os() !== "Windows" ? sprintf( $inout['out'], $clean ) : $clean;
+        $this->assertEquals( $fakeRes, $this->consoleOutput->formatText( $dirty, 'color_only_1' ) );
+    }
+
+    /**
+     * @dataProvider providerControlCharacters
+     */
+    public function testOutputTextWithoutFormatsStripsControlCharacters( $dirty, $clean )
+    {
+        $this->consoleOutput->options->useFormats = false;
+        ob_start();
+        $this->consoleOutput->outputText( $dirty, 'color_only_1' );
+        $realRes = ob_get_clean();
+        $this->assertEquals( $clean, $realRes );
+    }
+
+    private function textBetweenFormats( $out )
+    {
+        return preg_replace( '/\x1B\[[0-9;]*m/', '', $out );
     }
 }
 ?>
