@@ -1,6 +1,10 @@
-1.7.7 - [unreleased]
+1.7.7 - Tuesday 15 December 2026
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+- Updated: Tested on PHP 8.6: the test suite passes on PHP 8.6 with every
+  deprecation reported, and the CI matrices include PHP 8.6 (and 8.5 in the
+  experimental workflow). No code change was needed. README.md describes
+  PHP 8.6 compatibility.
 - Fixed: ezcConsoleOutput removes terminal control characters (escape
   sequences, bell, other C0/C1 controls, DEL) from the text it prints.
   Behaviour change: text that carried its own colour or cursor codes is now
